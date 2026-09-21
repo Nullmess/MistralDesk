@@ -1,0 +1,6 @@
+node_modules/
+Mistral-win32-x64/
+Mistral-linux-x64/
+Mistral-darwin-x64/
+npm-debug.log*
+.DS_Store

@@ -1,6 +1,20 @@
-const { BrowserWindow, session, globalShortcut, shell } = require('electron');
+const { BrowserWindow, dialog, session, shell } = require('electron');
 const path = require('path');
 const CONFIG = require('./config');
+
+function isInternalMistralUrl(rawUrl) {
+    try {
+        const url = new URL(rawUrl);
+
+        if (url.protocol !== 'https:') {
+            return false;
+        }
+
+        return url.hostname === 'mistral.ai' || url.hostname.endsWith('.mistral.ai');
+    } catch {
+        return false;
+    }
+}
 
 function createMainWindow() {
     const win = new BrowserWindow({
@@ -16,12 +30,13 @@ function createMainWindow() {
             preload: path.join(__dirname, 'preload.js')
         },
         autoHideMenuBar: true,
-        icon: path.join(__dirname, '../assets/app-icon.ico')
+        icon: CONFIG.APP_ICON
     });
 
-    configureSession(win);
+    configureSession();
     setupShortcuts(win);
     setupExternalLinks(win);
+    setupLoadFailureHandling(win);
 
     win.loadURL(CONFIG.APP_URL);
 
@@ -32,54 +47,91 @@ function createMainWindow() {
     return win;
 }
 
-function configureSession(win) {
+function configureSession() {
     session.defaultSession.webRequest.onBeforeSendHeaders((details, callback) => {
         details.requestHeaders['User-Agent'] = CONFIG.USER_AGENT;
         callback({ cancel: false, requestHeaders: details.requestHeaders });
     });
 
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
-        if (details.responseHeaders['widevine']) {
-            console.log('✅ Widevine détecté');
+        if (details.responseHeaders.widevine) {
+            console.log('Widevine detected.');
         }
         callback({ cancel: false, responseHeaders: details.responseHeaders });
     });
 }
 
 function setupShortcuts(win) {
-    globalShortcut.register('F5', () => {
-        console.log('🔄 F5 pressé → Simulation de Ctrl+R');
-        win.webContents.reload();
-    });
+    // Window-local shortcuts are more portable than OS-wide global shortcuts,
+    // especially on Linux/Wayland desktops.
+    win.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown') {
+            return;
+        }
 
-    globalShortcut.register('Control+Shift+I', () => {
-        console.log('❌ DevTools bloqué');
+        if (input.key === 'F5') {
+            event.preventDefault();
+            console.log('F5 pressed -> reloading the page.');
+            win.webContents.reload();
+            return;
+        }
+
+        if (input.control && input.shift && input.key.toLowerCase() === 'i') {
+            event.preventDefault();
+            console.log('DevTools shortcut blocked.');
+        }
     });
 }
 
-
 function setupExternalLinks(win) {
-    const allowedDomains = [
-        CONFIG.APP_URL,
-        'https://chat.mistral.ai/',
-        'https://auth.mistral.ai/',
-        'https://mistral.ai/',
-    ];
-
     win.webContents.setWindowOpenHandler(({ url }) => {
-        if (!allowedDomains.some(domain => url.startsWith(domain))) {
-            shell.openExternal(url);
-            return { action: 'deny' };
+        if (isInternalMistralUrl(url)) {
+            return { action: 'allow' };
         }
-        return { action: 'allow' };
+
+        shell.openExternal(url);
+        return { action: 'deny' };
     });
 
     win.webContents.on('will-navigate', (event, url) => {
-        if (!allowedDomains.some(domain => url.startsWith(domain))) {
-            event.preventDefault();
-            shell.openExternal(url);
+        if (isInternalMistralUrl(url)) {
+            return;
         }
+
+        event.preventDefault();
+        shell.openExternal(url);
     });
 }
 
-module.exports = { createMainWindow };
+function setupLoadFailureHandling(win) {
+    win.webContents.on(
+        'did-fail-load',
+        (event, errorCode, errorDescription, validatedURL, isMainFrame) => {
+            // ERR_ABORTED (-3) is commonly produced by normal redirects/navigation.
+            if (!isMainFrame || errorCode === -3) {
+                return;
+            }
+
+            console.error(
+                `Failed to load ${validatedURL || CONFIG.APP_URL}: ${errorDescription} (${errorCode})`
+            );
+
+            if (!win.isVisible()) {
+                win.show();
+            }
+
+            dialog.showMessageBox(win, {
+                type: 'error',
+                title: 'Connection error',
+                message: 'MistralDesk could not load Mistral.',
+                detail: `${errorDescription} (${errorCode})\n\nPress F5 to retry.`,
+                buttons: ['OK']
+            });
+        }
+    );
+}
+
+module.exports = {
+    createMainWindow,
+    isInternalMistralUrl
+};

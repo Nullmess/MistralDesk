@@ -1,62 +1,32 @@
-const { app, globalShortcut, dialog } = require('electron');
+const { app } = require('electron');
 const { createMainWindow } = require('./window');
 const CONFIG = require('./config');
-const https = require('https');
 
 let mainWindow;
 
 /**
- * Vérifie la connexion Internet
- */
-function checkInternetConnection(callback) {
-    https.get('https://www.google.com', (res) => {
-        callback(true);
-    }).on('error', (err) => {
-        callback(false);
-    });
-}
-
-/**
- * Affiche une erreur et ferme l'application
- */
-function showErrorAndExit() {
-    dialog.showErrorBox('Erreur de connexion', 'Aucune connexion Internet détectée. Veuillez vérifier votre connexion réseau et redémarrer l’application.');
-    app.quit();
-}
-
-/**
- * Initialise l'application et crée la fenêtre principale.
+ * Initializes the application.
+ *
+ * No third-party connectivity probe is performed here. A machine can have a
+ * perfectly valid Internet connection while a specific probe host is blocked,
+ * filtered, unavailable or unable to resolve. The actual Mistral page is the
+ * authoritative connectivity test for MistralDesk.
  */
 function initializeApp() {
-    checkInternetConnection((isConnected) => {
-        if (!isConnected) {
-            showErrorAndExit();
-            return;
-        }
+    app.commandLine.appendSwitch('enable-widevine-cdm');
+    app.commandLine.appendSwitch('widevine-cdm-path', CONFIG.WIDEVINE_PATH);
+    app.commandLine.appendSwitch('widevine-cdm-version', CONFIG.WIDEVINE_VERSION);
 
-        app.commandLine.appendSwitch('enable-widevine-cdm');
-        app.commandLine.appendSwitch('widevine-cdm-path', CONFIG.WIDEVINE_PATH);
-        app.commandLine.appendSwitch('widevine-cdm-version', CONFIG.WIDEVINE_VERSION);
-
-        app.whenReady().then(() => {
-            mainWindow = createMainWindow();
-            registerShortcuts();
-
-            if (!globalShortcut.isRegistered('F5')) {
-                console.error('❌ Échec de l’enregistrement du raccourci F5');
-            }
-        });
-
-        app.on('window-all-closed', handleWindowClose);
-        app.on('activate', handleActivate);
-        app.on('will-quit', () => {
-            globalShortcut.unregisterAll();
-        });
+    app.whenReady().then(() => {
+        mainWindow = createMainWindow();
     });
+
+    app.on('window-all-closed', handleWindowClose);
+    app.on('activate', handleActivate);
 }
 
 /**
- * Gère la fermeture de l'application selon la plateforme.
+ * Handles application shutdown according to the current platform.
  */
 function handleWindowClose() {
     if (process.platform !== 'darwin') {
@@ -65,7 +35,7 @@ function handleWindowClose() {
 }
 
 /**
- * Gère l'événement `activate` sur macOS.
+ * Handles the macOS activate event.
  */
 function handleActivate() {
     if (!mainWindow) {
@@ -73,17 +43,4 @@ function handleActivate() {
     }
 }
 
-/**
- * Enregistre les raccourcis clavier globaux.
- */
-function registerShortcuts() {
-    globalShortcut.register('F5', () => {
-        if (mainWindow) {
-            console.log('🔄 F5 pressé → Simulation de Ctrl+R');
-            mainWindow.webContents.reload();
-        }
-    });
-}
-
-// Lancer l'application
 initializeApp();

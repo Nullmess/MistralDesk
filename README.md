@@ -1,123 +1,154 @@
-<p align="center">
-    <img src="assets/app-icon.png" width="160" alt="MistralDesk">
-</p>
+# MistralDesk
 
-<h1 align="center">
-    <strong>MistralDesk</strong>
-</h1>
+Cross-platform Electron desktop client for Mistral.
 
----
+## Build commands
 
-<p align="center">
-    ✨ Unofficial desktop client for Mistral AI, built with Electron.
-</p>
+There are only three build commands:
 
-<p align="center">
-    <a href="https://github.com/Nullmess/MistralDesk/stargazers">
-        <img src="https://img.shields.io/github/stars/Nullmess/MistralDesk?style=flat&logo=github" alt="Stars">
-    </a>
-    <a href="LICENSE">
-        <img src="https://img.shields.io/github/license/Nullmess/MistralDesk?style=flat" alt="License">
-    </a>
-    <img src="https://hits.sh/github.com/Nullmess/MistralDesk.svg?label=views" alt="Views">
-</p>
-
-<p align="center">
-    <img src="assets/desktop.png" alt="MistralDesk preview" width="900">
-</p>
-
----
-
-## ✨ Features
-
-* Desktop interface for Mistral AI
-* Native application experience powered by Electron
-* Dedicated window independent from the browser
-* Windows and macOS builds
-* Simple local setup with Node.js and npm
-* Lightweight open-source desktop wrapper
-
----
-
-## 🚀 Usage
-
-To use this project, follow the steps below from the project directory.
-
-### 1️⃣ Install dependencies
-
-Install the required dependencies:
-
-```shell
-npm install
-```
-
-This step is required before running or building the application.
-
-Run MistralDesk directly in development mode:
-
-```shell
-npm start
-```
-
-### 2️⃣ Build the application
-
-#### Windows
-
-Build the Windows x64 application:
-
-```shell
+```bash
 npm run build-win
-```
-
-The generated application is written to:
-
-```text
-Mistral-win32-x64/
-```
-
-Launch the application with:
-
-```text
-Mistral.exe
-```
-
-#### macOS
-
-Build the macOS x64 application:
-
-```shell
+npm run build-lin
 npm run build-mac
 ```
 
-The generated application is written to:
+`build-lin` automatically detects the Linux distribution from `/etc/os-release`. There is no distro-specific build command.
+
+| Target | Command | Behavior |
+| --- | --- | --- |
+| Windows x64 | `npm run build-win` | Builds `Mistral-win32-x64/`. On Linux/macOS, Wine is used automatically. |
+| Linux x64 | `npm run build-lin` | Builds `Mistral-linux-x64/` and adapts its diagnostics/runtime launcher to the detected distribution. |
+| macOS x64 | `npm run build-mac` | Builds `Mistral-darwin-x64/`. |
+
+## Linux distributions
+
+The same command is used everywhere:
+
+```bash
+npm run build-lin
+```
+
+The build script detects the host distribution automatically and supports the following families:
+
+- CachyOS / Arch Linux
+- Ubuntu / Debian
+- CentOS / RHEL / Fedora
+- Alpine Linux
+- Other compatible glibc-based Linux distributions
+
+The generated Linux launcher also checks the distribution at runtime, so the package keeps the appropriate compatibility behavior if it is copied to another Linux machine.
+
+### Alpine Linux
+
+Alpine uses musl instead of glibc. The official Electron Linux runtime is not a native musl build. The generated launcher detects Alpine automatically and checks for `gcompat` before starting MistralDesk.
+
+Install it when needed:
+
+```bash
+doas apk add gcompat
+```
+
+Then run:
+
+```bash
+./Mistral-linux-x64/mistraldesk
+```
+
+On Arch, CachyOS, Ubuntu, Debian, CentOS, RHEL and Fedora, the same launcher starts the Electron application normally.
+
+## Install dependencies
+
+```bash
+npm install
+```
+
+## Windows build
+
+```bash
+npm run build-win
+```
+
+When cross-building Windows from Linux or macOS, Wine is required because Electron Packager uses `rcedit` for Windows executable metadata.
+
+The build script automatically handles recent Wine packages that provide `wine` but no separate `wine64` command by creating a temporary local `wine64 -> wine` shim. It does not modify system directories.
+
+After a successful Windows build, the following files are removed automatically, matching the original MistralDesk build behavior:
 
 ```text
-Mistral-darwin-x64/
+chrome_100_percent.pak
+chrome_200_percent.pak
+d3dcompiler_47.dll
+libEGL.dll
+libGLESv2.dll
+LICENSE
+LICENSES.chromium.html
+snapshot_blob.bin
+version
+version.dll
+vk_swiftshader.dll
+vk_swiftshader_icd.json
+vulkan-1.dll
 ```
 
-Copy the application to `/Applications/`:
+## Linux build
 
-```shell
-sudo cp -R Mistral-darwin-x64/Mistral.app /Applications/
+```bash
+npm run build-lin
 ```
 
-Mistral can then be launched directly from Launchpad.
+Output:
 
----
+```text
+Mistral-linux-x64/
+```
 
-## ⚖️ Disclaimer
+Portable launcher:
 
-MistralDesk is an unofficial open-source desktop client for Mistral AI and is not affiliated with or endorsed by Mistral AI.
+```bash
+./Mistral-linux-x64/mistraldesk
+```
 
----
+The script prints the detected Linux distribution before packaging.
 
-## 👤 Author
+## macOS build
 
-Give a ⭐️ if MistralDesk helped you!
+```bash
+npm run build-mac
+```
 
----
+## Diagnostics
 
-## 📄 License
+```bash
+npm run doctor
+```
 
-Copyright © 2026 [Nullmess](https://github.com/Nullmess).<br />
-This project is licensed under the [MIT License](LICENSE).
+This reports the detected operating system, Linux distribution, architecture, Wine availability and Alpine `gcompat` state when applicable.
+
+## Development
+
+```bash
+npm start
+```
+
+## Clean generated builds
+
+```bash
+npm run clean
+```
+
+## Notes
+
+- Project messages, comments and documentation are in English.
+- The build logic is implemented in Node.js instead of distro-specific shell commands.
+- Linux distribution detection is centralized in `scripts/build.js`.
+- Windows cleanup from the original project is preserved.
+- Window-local keyboard handling is used for better X11/Wayland portability.
+- Icons: `.ico` on Windows, `.png` on Linux and `.icns` on macOS.
+
+## Network behavior
+
+MistralDesk does not use Google or another unrelated website as an Internet connectivity probe. It loads Mistral directly, so a blocked third-party host cannot cause a false "No Internet connection" error.
+
+All secure Mistral subdomains (`https://*.mistral.ai`) are treated as internal navigation. This includes current services such as `chat.mistral.ai`, `auth.mistral.ai` and `api.mistral.ai`, while non-Mistral links continue to open in the system browser.
+
+If the main Mistral page genuinely fails to load, MistralDesk shows the Chromium network error code and lets the user retry with F5.
