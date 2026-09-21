@@ -33,7 +33,7 @@
 * Desktop interface for Mistral AI
 * Native application experience powered by Electron
 * Dedicated window independent from the browser
-* Windows and macOS builds
+* Windows, Linux and macOS builds
 * Simple local setup with Node.js and npm
 * Lightweight open-source desktop wrapper
 
@@ -79,6 +79,28 @@ Launch the application with:
 
 ```text
 Mistral.exe
+```
+
+#### Linux
+
+Build the Linux x64 application:
+
+```shell
+npm run build-lin
+```
+
+The build automatically adapts to the detected Linux distribution.
+
+The generated application is written to:
+
+```text
+Mistral-linux-x64/
+```
+
+Launch the application with:
+
+```shell
+./Mistral-linux-x64/mistraldesk
 ```
 
 #### macOS
