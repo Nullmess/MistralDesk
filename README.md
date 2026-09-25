@@ -16,6 +16,9 @@
     <a href="https://github.com/Nullmess/MistralDesk/stargazers">
         <img src="https://img.shields.io/github/stars/Nullmess/MistralDesk?style=flat&logo=github" alt="Stars">
     </a>
+    <a href="https://github.com/nullmess/MistralDesk/releases/latest">
+        <img src="https://img.shields.io/github/v/release/nullmess/MistralDesk?style=flat&label=release" alt="Release">
+    </a>
     <a href="LICENSE">
         <img src="https://img.shields.io/github/license/Nullmess/MistralDesk?style=flat" alt="License">
     </a>
