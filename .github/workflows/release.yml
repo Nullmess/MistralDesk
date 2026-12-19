@@ -1,0 +1,149 @@
+name: MistralDesk Latest Release Build
+run-name: MistralDesk Latest Release Build
+
+# MAJ manuelle de la dernière release existante.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mistraldesk-release-assets-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      id: ${{ steps.release.outputs.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify version and locate the most recently created release
+        id: release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' src/Cargo.toml | head -n 1)
+          conf_version=$(jq -er '.version' src/tauri.conf.json)
+          if [[ -z "$version" || "$version" != "$conf_version" ]]; then
+            echo "::error::Version mismatch between src/Cargo.toml ('$version') and src/tauri.conf.json ('$conf_version')."
+            exit 1
+          fi
+          # Dernière release par ID, drafts et préreleases inclus.
+          releases=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100")
+          latest=$(jq -ec 'if length == 0 then error("No GitHub release exists") else max_by(.id) end' <<< "$releases")
+          tag=$(jq -er '.tag_name' <<< "$latest")
+          id=$(jq -er '.id' <<< "$latest")
+          if [[ "$tag" != "v${version}" && "$tag" != "$version" ]]; then
+            echo "::error::Newest release has tag '$tag'; expected 'v${version}' or '${version}'. Create the correct release manually first."
+            exit 1
+          fi
+          if [[ $(jq -r '.immutable // false' <<< "$latest") == true ]]; then
+            echo "::error::The existing release '$tag' is immutable; its assets cannot be replaced."
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Targeting existing release: $tag (ID $id)"
+
+  desktop:
+    needs: preflight
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            platform: windows
+          - os: ubuntu-24.04
+            platform: linux
+          - os: macos-15
+            platform: macos
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          cache-directories: build
+      - name: Install Linux dependencies
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - name: Build and package application
+        shell: bash
+        run: ./src/package.sh
+      - name: ZIP application folder
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd build
+          folders=(MistralDesk-*/)
+          test "${#folders[@]}" -eq 1
+          name="${folders[0]%/}"
+          python -m zipfile -c "$name.zip" "$name"
+          test -s "$name.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: build/MistralDesk-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [preflight, desktop]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - name: Replace assets in existing release only
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_TAG: ${{ needs.preflight.outputs.tag }}
+          TARGET_ID: ${{ needs.preflight.outputs.id }}
+        run: |
+          set -euo pipefail
+          # Vérif de l'ID avant upload.
+          current_id=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TARGET_TAG}" --jq '.id')
+          if [[ "$current_id" != "$TARGET_ID" ]]; then
+            echo '::error::Release changed during the build; refusing to upload assets.'
+            exit 1
+          fi
+          shopt -s nullglob
+          files=(release/MistralDesk-*.zip)
+          if (( ${#files[@]} != 3 )); then
+            echo "::error::Expected 3 release assets, found ${#files[@]}."
+            exit 1
+          fi
+          for platform in windows linux macos; do
+            matches=(release/MistralDesk-${platform}-*.zip)
+            if (( ${#matches[@]} != 1 )); then
+              echo "::error::Expected exactly one $platform asset."
+              exit 1
+            fi
+          done
+          for file in "${files[@]}"; do test -s "$file"; done
+          # Remplace les assets existants (clobber).
+          gh release upload "$TARGET_TAG" "${files[@]}" --clobber
+          # Nettoyage anciens assets MistralDesk après upload, pièces jointes gardées.
+          while IFS= read -r asset; do
+            if [[ "$asset" =~ ^MistralDesk-(windows|linux|macos)-(x64|arm64)\.zip$ ]]; then
+              keep=false
+              for file in "${files[@]}"; do
+                if [[ "$asset" == "${file##*/}" ]]; then keep=true; break; fi
+              done
+              if [[ "$keep" == false ]]; then
+                gh release delete-asset "$TARGET_TAG" "$asset" --yes
+              fi
+            fi
+          done < <(gh release view "$TARGET_TAG" --json assets --jq '.assets[].name')
+          echo "Updated existing release $TARGET_TAG with ${#files[@]} MistralDesk files."

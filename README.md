@@ -9,7 +9,7 @@
 ---
 
 <p align="center">
-    ✨ Unofficial desktop client for Mistral AI, built with Electron.
+    ✨ Unofficial desktop client for Mistral AI, built with Tauri and Rust.
 </p>
 
 <p align="center">
@@ -34,10 +34,10 @@
 ## ✨ Features
 
 * Desktop interface for Mistral AI
-* Native application experience powered by Electron
+* Native application experience powered by Tauri and Rust
 * Dedicated window independent from the browser
 * Windows, Linux and macOS builds
-* Simple local setup with Node.js and npm
+* External links automatically opened in the system browser
 * Lightweight open-source desktop wrapper
 
 ---
@@ -48,85 +48,22 @@ To use this project, follow the steps below from the project directory.
 
 ### 1️⃣ Install dependencies
 
-Install the required dependencies:
+Install the [Rust toolchain](https://rustup.rs/). On Linux, also install the WebKitGTK packages required by Tauri, see the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/).
+
+### 2️⃣ Run and build the application
 
 ```shell
-npm install
+# Run MistralDesk
+cargo run
+
+# Build the application
+cargo build
+
+# Remove the build output
+cargo clean
 ```
 
-This step is required before running or building the application.
-
-Run MistralDesk directly in development mode:
-
-```shell
-npm start
-```
-
-### 2️⃣ Build the application
-
-#### Windows
-
-Build the Windows x64 application:
-
-```shell
-npm run build-win
-```
-
-The generated application is written to:
-
-```text
-Mistral-win32-x64/
-```
-
-Launch the application with:
-
-```text
-Mistral.exe
-```
-
-#### Linux
-
-Build the Linux x64 application:
-
-```shell
-npm run build-lin
-```
-
-The build automatically adapts to the detected Linux distribution.
-
-The generated application is written to:
-
-```text
-Mistral-linux-x64/
-```
-
-Launch the application with:
-
-```shell
-./Mistral-linux-x64/mistraldesk
-```
-
-#### macOS
-
-Build the macOS x64 application:
-
-```shell
-npm run build-mac
-```
-
-The generated application is written to:
-
-```text
-Mistral-darwin-x64/
-```
-
-Copy the application to `/Applications/`:
-
-```shell
-sudo cp -R Mistral-darwin-x64/Mistral.app /Applications/
-```
-
-Mistral can then be launched directly from Launchpad.
+The generated application is written to: `build/`
 
 ---
 

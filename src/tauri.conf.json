@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MistralDesk",
+  "version": "2.0.0",
+  "identifier": "dev.nullmess.mistraldesk",
+  "build": {
+    "frontendDist": "https://chat.mistral.ai"
+  },
+  "app": {
+    "windows": [],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "icon": ["../assets/app-icon.png", "../assets/app-icon.ico", "../assets/app-icon.icns"]
+  }
+}
