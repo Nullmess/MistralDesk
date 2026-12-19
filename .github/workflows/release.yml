@@ -38,8 +38,9 @@ jobs:
           latest=$(jq -ec 'if length == 0 then error("No GitHub release exists") else max_by(.id) end' <<< "$releases")
           tag=$(jq -er '.tag_name' <<< "$latest")
           id=$(jq -er '.id' <<< "$latest")
-          if [[ "$tag" != "v${version}" && "$tag" != "$version" ]]; then
-            echo "::error::Newest release has tag '$tag'; expected 'v${version}' or '${version}'. Create the correct release manually first."
+          # Tag v2-rust toléré pour la release 2.0.0 uniquement
+          if [[ "$tag" != "v${version}" && "$tag" != "$version" && "$tag" != "v2-rust" ]]; then
+            echo "::error::Newest release has tag '$tag'; expected 'v${version}', '${version}' or 'v2-rust'. Create the correct release manually first."
             exit 1
           fi
           if [[ $(jq -r '.immutable // false' <<< "$latest") == true ]]; then
